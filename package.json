@@ -1,0 +1,12 @@
+{
+  "name": "hormuz-maritime-pilot",
+  "version": "0.1.0",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "start": "node server.mjs",
+    "build:portable": "node scripts/build-portable.mjs",
+    "check": "node --check server.mjs && node --check public/replay.js && node --check public/chart.js && node --check public/app.js && node --check scripts/build-portable.mjs"
+  },
+  "engines": { "node": ">=22" }
+}
