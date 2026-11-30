@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="An interactive historical replay of the 2026 Strait of Hormuz shipping disruption.">
+  <meta name="theme-color" content="#0b151d">
+  <title>Strait of Hormuz · Maritime Replay</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/vendor/leaflet.css">
+  <link rel="stylesheet" href="/styles.css">
+  <script defer src="/vendor/leaflet.js"></script>
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#timeline">Skip to replay controls</a>
+  <header class="masthead">
+    <div class="brand"><span class="brand-mark" aria-hidden="true"><span></span></span> Maritime Replay</div>
+    <div class="header-actions">
+      <span class="archive-tag">2026 archive</span>
+      <button id="sourcesButton" type="button" class="quiet-button" aria-haspopup="dialog">Sources <span aria-hidden="true">↗</span></button>
+    </div>
+  </header>
+
+  <main>
+    <section class="intro" aria-labelledby="title">
+      <div>
+        <p class="kicker">Persian Gulf · Gulf of Oman</p>
+        <h1 id="title">Strait of Hormuz</h1>
+      </div>
+      <p class="intro-copy">How the 2026 conflict disrupted commercial traffic through the Strait and affected ships and seafarers across the Gulf.</p>
+    </section>
+    <p id="loadError" class="error-state" hidden role="alert"></p>
+    <section class="metric-grid" aria-label="Selected day metrics">
+      <div class="metric"><p>Hormuz transits <span class="metric-hint">7-day avg</span></p><div><strong id="transitValue">—</strong><span class="unit"> / day</span></div><small id="transitDelta"></small></div>
+      <div class="metric"><p>Tanker transits <span class="metric-hint">7-day avg</span></p><div><strong id="tankerValue">—</strong><span class="unit"> / day</span></div><small id="tankerDelta"></small></div>
+      <div class="metric"><p>Brent spot price</p><div><strong id="brentValue">—</strong><span class="unit"> USD / bbl</span></div><small id="brentNote">Published observation</small></div>
+      <div class="metric"><p>IMO incident highlights</p><div><strong id="incidentValue">—</strong><span class="unit" id="incidentUnit"></span></div><small>Archived report sample</small></div>
+    </section>
+
+    <section id="timeline" class="timeline" aria-label="Replay timeline">
+      <button id="playButton" class="play-button" type="button" title="Play replay" aria-label="Play replay" aria-pressed="false" disabled><span aria-hidden="true">▶</span></button>
+      <div class="date-readout"><label for="dayInput">Replay date · UTC</label><output id="dateReadout" for="dayInput">Loading…</output></div>
+      <div class="day-control">
+        <input id="dayInput" type="range" min="0" max="303" value="64" step="1" aria-label="Replay date" disabled>
+        <div class="range-labels" aria-hidden="true"><span>JAN</span><span>MAR</span><span>MAY</span><span>JUL</span><span>SEP</span><span>OCT 31</span></div>
+      </div>
+      <div class="pace-control"><label for="replaySpeed">Playback</label><select id="replaySpeed"><option value="2">2 days/sec</option><option value="8">8 days/sec</option><option value="season">90-second archive</option></select></div>
+    </section>
+
+    <div class="workspace">
+      <section class="map-card" aria-labelledby="mapHeading">
+        <header class="card-heading">
+          <h2 id="mapHeading">Gulf overview</h2>
+          <div class="view-buttons" role="group" aria-label="Map view">
+            <button id="regionView" type="button" class="quiet-button" aria-pressed="true">Region</button>
+            <button id="straitView" type="button" class="quiet-button" aria-pressed="false">Strait</button>
+          </div>
+        </header>
+        <div class="map-frame">
+          <div id="map" aria-label="Historical map of the Strait of Hormuz region"></div>
+          <div id="mapLegend" class="map-legend" aria-label="Map key"></div>
+        </div>
+        <fieldset class="layers">
+          <legend class="sr-only">Map overlays</legend>
+          <label><input type="checkbox" data-layer="ports" checked> Commercial ports</label>
+          <label><input type="checkbox" data-layer="incident" checked> IMO highlights</label>
+          <label><input type="checkbox" data-layer="aviation" checked> Civil aviation</label>
+        </fieldset>
+      </section>
+      <aside class="inspector" aria-label="Replay details">
+        <section class="inspector-section">
+          <div class="inspector-title"><h2>On this date</h2><span id="phaseLabel" class="phase-label"></span></div>
+          <time id="inspectorDate" class="inspector-date"></time>
+          <div id="dayContext"></div>
+        </section>
+        <section class="inspector-section port-section">
+          <div class="inspector-title"><h2>Port calls</h2><span class="minor-label">7-day average</span></div>
+          <div id="portList" class="port-list"></div>
+          <p id="portComparison" class="note"></p>
+        </section>
+        <section class="inspector-section report-section">
+          <div class="inspector-title"><h2>Incident geography</h2></div>
+          <div id="zoneSummary"></div>
+        </section>
+      </aside>
+    </div>
+
+    <section class="analysis-card" aria-labelledby="chartHeading">
+      <header class="chart-heading">
+        <div><h2 id="chartHeading">Traffic through the Strait</h2><p id="chartSummary"></p></div>
+        <div class="chart-controls">
+          <div class="segmented" role="group" aria-label="Chart series">
+            <button type="button" data-chart="traffic" aria-pressed="true">Transits</button>
+            <button type="button" data-chart="ports" aria-pressed="false">Ports</button>
+            <button type="button" data-chart="oil" aria-pressed="false">Brent</button>
+          </div>
+          <label class="sr-only" for="chartWindow">Chart time range</label>
+          <select id="chartWindow"><option value="full">Full archive</option><option value="focus">60-day window</option></select>
+        </div>
+      </header>
+      <div class="chart-options">
+        <div id="chartKey"></div>
+        <div class="chart-filters">
+          <label id="portCompareOption" hidden><input type="checkbox" id="portCompare"> Compare ports</label>
+          <label id="rollingOption"><input type="checkbox" id="rolling" checked> 7-day average</label>
+        </div>
+      </div>
+      <div class="canvas-frame">
+        <canvas id="trendChart" tabindex="0" aria-label="Chart. Click or use arrow keys to move the replay date."></canvas>
+        <div id="chartTooltip" class="chart-tooltip" hidden></div>
+      </div>
+    </section>
+
+    <section class="chronology" aria-labelledby="eventsHeading">
+      <header><h2 id="eventsHeading">Key dates</h2><p>Choose an event to move the replay.</p></header>
+      <ol id="eventList"></ol>
+    </section>
+  </main>
+  <footer><span>Historical snapshot · January–October 2026</span><span>Commercial traffic and published records</span></footer>
+
+  <dialog id="sourceDialog" aria-labelledby="sourceTitle">
+    <div class="dialog-heading"><h2 id="sourceTitle">Sources and methods</h2><form method="dialog"><button class="quiet-button" aria-label="Close sources" type="submit">Close</button></form></div>
+    <div class="dialog-body">
+      <p>Traffic metrics compare seven complete UTC days with the January 1–February 27 mean. A missing value breaks the series. Port calls describe activity at a port, while transit calls describe passages through the Strait.</p>
+      <p>IMO incident markers show full-month totals for broad waterways. Groups use the source’s region labels or nearby coastal place names. Ambiguous and out-of-area reports remain in the sidebar. The application uses the later archival snapshot when replaying earlier dates.</p>
+      <p>The base map uses <a href="https://www.naturalearthdata.com/about/terms-of-use/" target="_blank" rel="noopener">Natural Earth</a>. Aviation highlights are country-level context for the archived EASA bulletin. The map is an analysis of past disruption.</p>
+      <div id="sourceList" class="source-list"></div>
+      <p id="snapshotDate" class="note"></p>
+    </div>
+  </dialog>
+</body>
+</html>
