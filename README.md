@@ -2,6 +2,8 @@
 
 An interactive archive of commercial disruption from January 1 through October 31, 2026. The replay begins on March 6. Press Play, drag the date slider, or select a key date. Choose a port on the map or in the inspector to chart its traffic. The **Compare ports** option indexes each port to its own baseline. Select **90-second archive** to play the full 304 days.
 
+[Open the deployed replay](https://hormuz-maritime-pilot.onrender.com/)
+
 ## What the archive shows
 
 - IMF PortWatch observed **68.0 transits per day** on average from January 1 through February 27. The seven-day average was **12.9** on March 6, recovered to **29.0** on June 26, and fell to **4.6** by October 31. [IMF PortWatch Hormuz series](https://portwatch.imf.org/pages/cb5856222a5b4105adc6ee7e880a1730)
@@ -27,3 +29,9 @@ Open the generated `replay.html` in a browser for the offline edition. Rebuild i
 The pilot retains timeline playback, dated layer selection, Leaflet map controls, the side inspector, and cached archive delivery from the Boise app. The maritime snapshot builder and chart views are specific to this pilot. [Boise Fire Archive at revision `1c0d408`](https://github.com/elijahrha-micro1/boise-fire-archive/tree/1c0d408)
 
 To rebuild the fixed historical snapshot, run `python3 scripts/build-snapshot.py`. To rebuild the map, install Shapely in a Python environment and run `python3 scripts/build-map.py`.
+
+## Hosting and storage
+
+Render serves `public/` as a Static Site from the GitHub `main` branch. The map and snapshot are versioned with the source, and deployment serves the committed files. Visitors load the archive in their browsers. The replay stores no visitor data and runs no background ingestion.
+
+If a future version adds persistent ingestion state or user data, use a dedicated Neon Postgres project on the Free plan in Oregon with an app-scoped Render secret.
