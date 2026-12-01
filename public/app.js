@@ -22,6 +22,38 @@ const portLabelPositions = {
 };
 const regionBounds = [[22.6, 46.8], [30.8, 61.3]];
 const straitBounds = [[24.9, 54.5], [27.35, 58.0]];
+// A schematic transit animation. No vessel observations are used to place sprites.
+const shipRoute = [[26.85, 52.6], [26.2, 54.1], [26.32, 55.1], [26.62, 56.02],
+  [26.46, 56.64], [25.88, 56.94], [25.38, 57.38], [24.91, 58.6], [24.5, 60.15]];
+const transitsPerSprite = 8;
+const shipArt = {
+  tanker: {
+    width: 30,
+    colors: ['#182a32', '#f6be6e', '#cc763e', '#fff0c9'],
+    rows: [
+      '....00................',
+      '...0330...00000000....',
+      '..00330000222222200...',
+      '.01111111111111111100.',
+      '.011111111111111111110',
+      '..0222222222222222200.',
+      '...0000000000000000...'
+    ]
+  },
+  commercial: {
+    width: 26,
+    colors: ['#182a32', '#84e5d7', '#4e98ac', '#e5ffef', '#e3ac68'],
+    rows: [
+      '...00.................',
+      '..0330.00.00.00.00....',
+      '..03300220440220440...',
+      '.01111111111111111100.',
+      '.011111111111111111110',
+      '..0222222222222222200.',
+      '...0000000000000000...'
+    ]
+  }
+};
 const counts = new Intl.NumberFormat('en-US', { maximumFractionDigits: 1 });
 const price = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const monthName = date => new Intl.DateTimeFormat('en-US', { month: 'short', timeZone: 'UTC' }).format(new Date(date + 'T00:00:00Z'));
@@ -29,7 +61,7 @@ const number = value => Number.isFinite(value) ? counts.format(value) : '—';
 const money = value => Number.isFinite(value) ? '$' + price.format(value) : '—';
 
 let archive, days, series, portSeries, chart, controller, map, countryLayer, mapTips;
-let incidentLayer, portLayer, legendPhase, mappedMonth;
+let incidentLayer, portLayer, shipTraffic, legendPhase, mappedMonth;
 const portMarkers = new Map();
 const portRows = new Map();
 const state = { day: 0, port: null, chart: 'traffic' };
@@ -101,6 +133,98 @@ function countryStyle(feature) {
     fillColor: advised ? '#786e8c' : '#495857', fillOpacity: 1, opacity: 1
   };
 }
+function paintShip(kind) {
+  const { rows, colors } = shipArt[kind];
+  const sprite = document.createElement('canvas');
+  sprite.width = rows[0].length;
+  sprite.height = rows.length;
+  sprite.setAttribute('aria-hidden', 'true');
+  const ctx = sprite.getContext('2d');
+  for (const [y, row] of rows.entries()) for (const [x, pixel] of [...row].entries()) {
+    if (pixel === '.') continue;
+    ctx.fillStyle = colors[Number(pixel)];
+    ctx.fillRect(x, y, 1, 1);
+  }
+  return sprite;
+}
+function shipKey(kind, label) {
+  const key = document.createElement('span');
+  key.className = 'ship-key';
+  key.append(paintShip(kind), document.createTextNode(label));
+  return key;
+}
+function makeShipTraffic() {
+  const layer = L.layerGroup().addTo(map);
+  const ships = { tanker: [], commercial: [] };
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  let playbackDay = state.day;
+  let visible = false;
+  const course = shipRoute.slice(1).map(([endLat, endLon], index) => {
+    const [lat, lon] = shipRoute[index];
+    const dy = endLat - lat, dx = endLon - lon;
+    const east = dx * Math.cos(lat * Math.PI / 180);
+    return { lat, lon, dy, dx, length: Math.hypot(dy, east), angle: Math.atan2(-dy, east) * 180 / Math.PI };
+  });
+  const length = course.reduce((sum, segment) => sum + segment.length, 0);
+
+  function draw() {
+    const elapsed = reducedMotion.matches ? 0 : playbackDay * .11;
+    for (const ship of [...ships.tanker, ...ships.commercial]) {
+      if (!layer.hasLayer(ship.marker)) continue;
+      const phase = ((ship.offset + ship.direction * elapsed) % 1 + 1) % 1;
+      ship.marker.setOpacity(Math.min(1, phase * 24, (1 - phase) * 24));
+      let remaining = phase * length;
+      for (const segment of course) {
+        if (remaining > segment.length) {
+          remaining -= segment.length;
+          continue;
+        }
+        const progress = remaining / segment.length;
+        ship.marker.setLatLng([segment.lat + progress * segment.dy + ship.direction * .075, segment.lon + progress * segment.dx]);
+        ship.sprite.style.transform = 'rotate(' + (segment.angle + (ship.direction < 0 ? 180 : 0)) + 'deg)';
+        break;
+      }
+    }
+  }
+  function show(kind, count) {
+    const fleet = ships[kind];
+    while (fleet.length < count) {
+      const index = fleet.length;
+      const sprite = paintShip(kind);
+      sprite.style.width = shipArt[kind].width + 'px';
+      const marker = L.marker(shipRoute[0], { pane: 'shipping', interactive: false, keyboard: false,
+        icon: L.divIcon({ className: 'ship-sprite', html: sprite, iconSize: [shipArt[kind].width, 11] }) });
+      fleet.push({ marker, sprite, offset: (index * .618033 + (kind === 'tanker' ? .08 : .37)) % 1,
+        direction: (index + (kind === 'tanker' ? 0 : 1)) % 2 ? -1 : 1 });
+    }
+    for (const [index, { marker }] of fleet.entries()) {
+      if (index < count) {
+        if (!layer.hasLayer(marker)) marker.addTo(layer);
+      } else layer.removeLayer(marker);
+    }
+  }
+  return {
+    update(record, enabled) {
+      visible = enabled && Boolean(record);
+      const summary = E('shipTrafficSummary');
+      summary.hidden = !enabled;
+      if (!visible) {
+        layer.clearLayers();
+        summary.textContent = 'No daily traffic observation';
+        return;
+      }
+      const [total, tankers] = record;
+      show('tanker', Math.ceil(tankers / transitsPerSprite));
+      show('commercial', Math.ceil((total - tankers) / transitsPerSprite));
+      summary.textContent = number(total) + ' daily transits · ' + number(tankers) + ' tanker transits · Illustrated positions';
+      draw();
+    },
+    seek(day) {
+      playbackDay = day;
+      if (visible) draw();
+    }
+  };
+}
 function initMap(geography) {
   map = L.map('map', { minZoom: 4, maxZoom: 10, zoomSnap: .25, preferCanvas: true, attributionControl: true });
   map.attributionControl.setPrefix(false);
@@ -108,12 +232,14 @@ function initMap(geography) {
   map.setMaxBounds([[17.5, 41.5], [36, 67]]);
   map.createPane('geography').style.zIndex = 420;
   map.createPane('tradeEyes').style.zIndex = 430;
+  map.createPane('shipping').style.zIndex = 465;
   map.createPane('ports').style.zIndex = 490;
   countryLayer = L.geoJSON(geography, { interactive: false, style: countryStyle }).addTo(map);
   for (const [title, point, className] of mapLabels) mapLabel(title, point, className).addTo(map);
   mapLabel('STRAIT OF HORMUZ', [26.09, 56.7], 'strait').addTo(map);
   incidentLayer = L.layerGroup().addTo(map);
   portLayer = L.layerGroup().addTo(map);
+  shipTraffic = makeShipTraffic();
   for (const port of archive.ports) {
     const marker = L.circleMarker(port.point, { pane: 'ports', radius: 6 });
     marker.on('click', () => selectPort(port.id));
@@ -133,6 +259,8 @@ function layerOn(id) {
 }
 function renderMap(month) {
   const aviation = layerOn('aviation') && stateDay() >= archive.advisory.introduced;
+  const shipping = layerOn('shipping');
+  shipTraffic.update(archive.transits[stateDay()], shipping);
   const mapRoot = E('map');
   if (mapRoot.classList.contains('aviation-active') !== aviation) {
     mapRoot.classList.toggle('aviation-active', aviation);
@@ -179,11 +307,12 @@ function renderMap(month) {
   const transit = series.totalAvg[state.day];
   mapTips.setPopupContent(popup('Strait of Hormuz', number(transit) + ' transit calls per day · trailing seven days',
     comparison(transit, series.totalBase), sourceLink('IMF chokepoint data', archive.sources.portwatch.url)));
-  const key = [layerOn('ports'), layerOn('incident'), aviation].join(':');
+  const key = [shipping, layerOn('ports'), layerOn('incident'), aviation].join(':');
   if (key !== legendPhase) {
     legendPhase = key;
     const legend = E('mapLegend');
     legend.replaceChildren(keyLabel('Transit reference', 'transit-key'));
+    if (shipping) legend.append(shipKey('tanker', 'Tanker'), shipKey('commercial', 'Other commercial'));
     if (layerOn('ports')) legend.append(keyLabel('Port calls', 'port-key'));
     if (layerOn('incident')) legend.append(keyLabel('Monthly IMO highlights', 'incident-key'));
     if (aviation) legend.append(keyLabel('EASA bulletin context', 'aviation-key'));
@@ -456,6 +585,7 @@ async function main() {
   controller = playback({
     finalDay: days.length - 1, initialDay: state.day,
     onDay: index => { state.day = index; renderDay(); },
+    onPosition: day => shipTraffic.seek(day),
     onPlaying: playing => {
       const play = E('playButton');
       play.ariaPressed = String(playing);

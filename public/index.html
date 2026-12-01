@@ -63,10 +63,12 @@
         </div>
         <fieldset class="layers">
           <legend class="sr-only">Map overlays</legend>
+          <label><input type="checkbox" data-layer="shipping" checked> Ship traffic</label>
           <label><input type="checkbox" data-layer="ports" checked> Commercial ports</label>
           <label><input type="checkbox" data-layer="incident" checked> IMO highlights</label>
           <label><input type="checkbox" data-layer="aviation" checked> Civil aviation</label>
         </fieldset>
+        <p id="shipTrafficSummary" class="ship-traffic-summary" hidden></p>
       </section>
       <aside class="inspector" aria-label="Replay details">
         <section class="inspector-section">
@@ -125,6 +127,7 @@
       <p>Traffic metrics compare seven complete UTC days with the January 1–February 27 mean. A missing value breaks the series. Port calls describe activity at a port, while transit calls describe passages through the Strait.</p>
       <p>IMO incident markers show full-month totals for broad waterways. Groups use the source’s region labels or nearby coastal place names. Ambiguous and out-of-area reports remain in the sidebar. The application uses the later archival snapshot when replaying earlier dates.</p>
       <p>The base map uses <a href="https://www.naturalearthdata.com/about/terms-of-use/" target="_blank" rel="noopener">Natural Earth</a>. Aviation highlights are country-level context for the archived EASA bulletin. The map is an analysis of past disruption.</p>
+      <p>Ship sprites illustrate daily IMF PortWatch counts. Density uses one symbol per eight transits, rounded up separately for tankers and other commercial ships. Their positions, directions, and movement are illustrative.</p>
       <div id="sourceList" class="source-list"></div>
       <p id="snapshotDate" class="note"></p>
     </div>

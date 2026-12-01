@@ -27,7 +27,7 @@ export function rolling(values, window = 7) {
   return values.map((_, index) => index < window - 1 ? null : mean(values.slice(index - window + 1, index + 1)));
 }
 
-export function playback({ finalDay, initialDay, onDay, onPlaying }) {
+export function playback({ finalDay, initialDay, onDay, onPlaying, onPosition }) {
   let position = initialDay;
   let selected = initialDay;
   let previousFrame;
@@ -52,6 +52,7 @@ export function playback({ finalDay, initialDay, onDay, onPlaying }) {
       selected = next;
       onDay(next);
     }
+    onPosition?.(position);
   }
   function advanceReplay(frame) {
     const elapsed = previousFrame === undefined ? 0 : (frame - previousFrame) / 1000;
